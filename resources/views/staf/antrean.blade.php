@@ -14,7 +14,13 @@
             @elseif ($service->status === \App\Enums\StatusServis::InProgress)<span class="action-hint">Menunggu teknisi memperbarui progres.</span>
             @elseif ($service->status === \App\Enums\StatusServis::ReadyForPickup && auth()->user()->isAdmin())<form method="POST" action="{{ route('staff.complete', $service) }}">@csrf<label>Metode pembayaran<select name="payment_method" required><option value="Tunai">Tunai</option><option value="Transfer">Transfer</option><option value="QRIS">QRIS</option></select></label><button class="button button-small" type="submit">Konfirmasi lunas & selesai</button></form>
             @else <span class="action-hint">{{ $service->status === \App\Enums\StatusServis::Completed && $service->feedback ? 'Rating pelanggan: '.$service->feedback->rating.'/5' : 'Tidak ada tindakan.' }}</span>@endif
-            @if (auth()->user()->isAdmin() && in_array($service->status, [\App\Enums\StatusServis::WaitingQueue, \App\Enums\StatusServis::Cancelled], true))
+            @if ($service->status === \App\Enums\StatusServis::WaitingApproval && auth()->user()->isAdmin())
+                <form method="POST" action="{{ route('staff.cancel', $service) }}" onsubmit="return confirm('Batalkan reservasi ini?')">
+                    @csrf
+                    <button class="button button-small button-outline" type="submit">Batalkan reservasi</button>
+                </form>
+            @endif
+            @if (auth()->user()->isAdmin() && $service->status === \App\Enums\StatusServis::WaitingQueue)
                 <form method="POST" action="{{ route('staff.destroy', $service) }}" onsubmit="return confirm('Hapus servis ini secara permanen? Tindakan ini tidak dapat dibatalkan.')">
                     @csrf
                     @method('DELETE')

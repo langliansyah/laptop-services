@@ -532,7 +532,7 @@ class ServiceWorkflowTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_can_delete_queued_and_cancelled_services(): void
+    public function test_admin_can_delete_queued_services_but_not_cancelled_services(): void
     {
         Storage::fake('local');
         $admin = Pengguna::factory()->create(['role' => 'admin']);
@@ -552,11 +552,48 @@ class ServiceWorkflowTest extends TestCase
         $this->delete(route('staff.destroy', $queued))
             ->assertRedirect(route('staff.index'))
             ->assertSessionHas('success', 'Servis berhasil dihapus.');
-        $this->delete(route('staff.destroy', $cancelled))->assertRedirect(route('staff.index'));
+        $this->delete(route('staff.destroy', $cancelled))->assertConflict();
+        $this->get(route('staff.index'))->assertOk()->assertDontSee('Hapus servis');
 
         $this->assertDatabaseMissing('reservations', ['id' => $queued->id]);
-        $this->assertDatabaseMissing('reservations', ['id' => $cancelled->id]);
-        Storage::disk('local')->assertMissing('diagnostic-images/cancelled.jpg');
+        $this->assertModelExists($cancelled);
+        Storage::disk('local')->assertExists('diagnostic-images/cancelled.jpg');
+    }
+
+    public function test_admin_can_cancel_a_reservation_waiting_for_customer_approval(): void
+    {
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
+        $service = $this->createService(StatusServis::WaitingApproval);
+
+        $this->actingAs($admin)
+            ->get(route('staff.index'))
+            ->assertOk()
+            ->assertSee('Batalkan reservasi')
+            ->assertDontSee('Hapus servis');
+
+        $this->post(route('staff.cancel', $service))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Reservasi berhasil dibatalkan.');
+
+        $this->assertSame(StatusServis::Cancelled, $service->fresh()->status);
+        $this->assertDatabaseHas('reservation_progress_notes', [
+            'reservation_id' => $service->id,
+            'note' => 'Reservasi dibatalkan oleh admin.',
+        ]);
+    }
+
+    public function test_only_admins_can_cancel_a_reservation_waiting_for_approval(): void
+    {
+        $technician = Pengguna::factory()->create(['role' => 'technician']);
+        $service = $this->createService(StatusServis::WaitingApproval);
+
+        $this->actingAs($technician)
+            ->get(route('staff.index'))
+            ->assertOk()
+            ->assertDontSee('Batalkan reservasi');
+
+        $this->post(route('staff.cancel', $service))->assertForbidden();
+        $this->assertSame(StatusServis::WaitingApproval, $service->fresh()->status);
     }
 
     public function test_admin_cannot_delete_a_service_after_processing_has_started(): void

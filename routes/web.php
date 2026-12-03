@@ -44,4 +44,5 @@ Route::middleware(['auth', 'staff'])->prefix('staff')->name('staff.')->group(fun
     Route::post('/{service}/progres', [ServisStafController::class, 'progress'])->name('progress');
     Route::post('/{service}/siap-diambil', [ServisStafController::class, 'ready'])->name('ready');
     Route::post('/{service}/selesaikan', [ServisStafController::class, 'complete'])->name('complete');
+    Route::post('/{service}/batalkan', [ServisStafController::class, 'cancel'])->name('cancel');
 });

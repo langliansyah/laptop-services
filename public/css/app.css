@@ -1195,3 +1195,19 @@ html[data-theme="dark"] .nav-links .inline-form .nav-button:hover {
         display: none;
     }
 }
+
+.staff-table-panel .action-cell form {
+    margin-top: 8px;
+}
+
+.staff-table-panel .action-cell .button {
+    min-height: 40px;
+    max-width: 100%;
+    padding: 8px 12px;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+    white-space: normal;
+    box-shadow: none;
+}

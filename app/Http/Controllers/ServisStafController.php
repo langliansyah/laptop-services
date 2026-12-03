@@ -219,6 +219,24 @@ class ServisStafController extends Controller
         return back()->with('success', 'Pembayaran dikonfirmasi dan servis selesai.');
     }
 
+    public function cancel(Request $request, Servis $service): RedirectResponse
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        DB::transaction(function () use ($service) {
+            $locked = Servis::query()->lockForUpdate()->findOrFail($service->id);
+            abort_unless(
+                $locked->status->canTransitionTo(StatusServis::Cancelled),
+                409,
+                'Reservasi hanya dapat dibatalkan saat menunggu persetujuan.',
+            );
+            $locked->update(['status' => StatusServis::Cancelled]);
+            $locked->progressNotes()->create(['note' => 'Reservasi dibatalkan oleh admin.']);
+        });
+
+        return back()->with('success', 'Reservasi berhasil dibatalkan.');
+    }
+
     public function destroy(Request $request, Servis $service): RedirectResponse
     {
         abort_unless($request->user()->isAdmin(), 403);
@@ -226,9 +244,9 @@ class ServisStafController extends Controller
         $diagnosticImagePath = DB::transaction(function () use ($service): ?string {
             $locked = Servis::query()->lockForUpdate()->findOrFail($service->id);
             abort_unless(
-                in_array($locked->status, [StatusServis::WaitingQueue, StatusServis::Cancelled], true),
+                $locked->status === StatusServis::WaitingQueue,
                 409,
-                'Hanya servis yang masih antre atau dibatalkan yang dapat dihapus.',
+                'Hanya servis yang masih menunggu antrean yang dapat dihapus.',
             );
 
             $diagnosticImagePath = $locked->diagnostic?->diagnostic_image_path;
